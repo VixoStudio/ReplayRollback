@@ -79,6 +79,7 @@ public final class ReplayRollbackScreen extends Screen {
     private static final float SCROLLBAR_X = 1026f;
     private static final float SCROLLBAR_H = VISIBLE_ROWS * ROW_STEP - (ROW_STEP - CARD_H);
     private static final float SEARCH_X = 742f, SEARCH_Y = 24f, SEARCH_W = 232f, SEARCH_H = 34f;
+    private static final float LANG_X = 682f, LANG_Y = 24f, LANG_W = 48f, LANG_H = 34f;
     private static final float CLOSE_X = 1004f, CLOSE_Y = 41f;
     // Bottom navigation dock: 9 tabs (Sound added) in one floating rounded panel, icon above label.
     private static final float DOCK_X = 70f, DOCK_Y = 570f, DOCK_W = 900f, DOCK_H = 74f, DOCK_RADIUS = 24f;
@@ -101,6 +102,7 @@ public final class ReplayRollbackScreen extends Screen {
     private static final int HIT_BACK = 32;
     private static final int HIT_ABOUT_FOLDER = 33;
     private static final int HIT_ABOUT_CHECK = 34;
+    private static final int HIT_LANG = 35;
     private static final int HIT_KEY_RESET_BASE = 500;  // + action 0..14
     private static final int HIT_CLIP_BASE = 2000;      // idx*5 + btn(0 watch, 1 edit, 2 external, 3 delete, 4 row)
     private static final int HIT_SNAP_BASE = 4000;      // idx*2 + btn(0 rollback, 1 delete)
@@ -617,7 +619,8 @@ public final class ReplayRollbackScreen extends Screen {
             int slot = MathHelper.clamp((int) ((x - DOCK_X) / DOCK_TAB_W), 0, TAB_COUNT - 1);
             return HIT_TAB_BASE + TAB_ORDER[slot];
         }
-        // Header: search box, clear button, close.
+        // Header: language shortcut, search box, clear button and close.
+        if (x >= LANG_X && x <= LANG_X + LANG_W && y >= LANG_Y && y <= LANG_Y + LANG_H) return HIT_LANG;
         if (x >= SEARCH_X && x <= SEARCH_X + SEARCH_W && y >= SEARCH_Y && y <= SEARCH_Y + SEARCH_H) {
             if (!searchText.isEmpty() && x >= SEARCH_X + SEARCH_W - 34f) return HIT_SEARCH_CLEAR;
             return HIT_SEARCH;
@@ -774,14 +777,7 @@ public final class ReplayRollbackScreen extends Screen {
         }
 
         int[] pixels = ((DataBufferInt) this.canvas.getRaster().getDataBuffer()).getData();
-        int w = this.texW;
-        int h = this.texH;
-        for (int y = 0; y < h; y++) {
-            int row = y * w;
-            for (int x = 0; x < w; x++) {
-                this.nativeImage.setColorArgb(x, y, pixels[row + x]);
-            }
-        }
+        TexUpload.uploadArgb(this.nativeImage, pixels, this.texW, this.texH);
         this.texture.upload();
     }
 
@@ -883,9 +879,15 @@ public final class ReplayRollbackScreen extends Screen {
         // Divider then page title + hint.
         box(g, 250f, 20f, 1f, 38f, 0f, Theme.LINE);
         float titleX = 266f;
-        float titleMax = SEARCH_X - titleX - 14f;
+        float titleMax = LANG_X - titleX - 12f;
         textFit(g, headerTitle(), titleX, 36f, titleMax, 21f, 2, Theme.WHITE);
         textFit(g, tabHint(), titleX, 54f, titleMax, 11.5f, 1, Theme.DIM);
+
+        // Instant language switch (RU <-> EN); AUTO is available in the Look tab.
+        boolean lh = this.hoverId == HIT_LANG;
+        box(g, LANG_X, LANG_Y, LANG_W, LANG_H, 17f, lh ? Theme.CARD_HOVER : Theme.CARD_ON);
+        frame(g, LANG_X + 0.5f, LANG_Y + 0.5f, LANG_W - 1f, LANG_H - 1f, 16.5f, 1.1f, lh ? Theme.withAlpha(accent, 150) : Theme.CARDLINE);
+        textFitCentered(g, Lang.isRussian() ? "RU" : "EN", LANG_X + LANG_W / 2f, LANG_Y + 21.5f, LANG_W - 8f, 12.5f, 2, lh ? accentLight : Theme.TEXT);
 
         // Search box.
         boolean sf = this.searchFocused;
@@ -1002,7 +1004,7 @@ public final class ReplayRollbackScreen extends Screen {
             }
             case SLIDER -> {
                 double value = MathHelper.clamp(s.getter.getAsDouble(), s.min, s.max);
-                String suffix = s.suffix == null ? "" : s.suffix;
+                String suffix = s.suffixSupplier != null ? s.suffixSupplier.get() : (s.suffix == null ? "" : s.suffix);
                 String val = formatNumber(value) + suffix;
                 float vw = Math.min(textWidth(g, val, 14f, 2), 136f);
                 textFit(g, title, x + SLIDER_MARGIN, y + 22f, CARD_W - SLIDER_MARGIN * 2f - vw - 12f, 15.5f, 2, Theme.TEXT);
@@ -1558,6 +1560,13 @@ public final class ReplayRollbackScreen extends Screen {
         if (id == HIT_CLOSE) {
             clickSound();
             close();
+            return;
+        }
+        if (id == HIT_LANG) {
+            ModConfig cfg = ConfigManager.get();
+            cfg.langMode = Lang.isRussian() ? "en" : "ru";
+            clickSound();
+            commitConfig();
             return;
         }
         if (id >= HIT_TAB_BASE && id < HIT_TAB_BASE + TAB_COUNT) {

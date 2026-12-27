@@ -51,10 +51,16 @@ public final class Lang {
         return russian ? RU : EN;
     }
 
-    public static boolean isRussian() {
-        String mode = ConfigManager.get().langMode;
-        if ("ru".equals(mode)) return true;
-        if ("en".equals(mode)) return false;
+    /** System (OS/Java) language: any Russian locale -> Russian, any other locale -> English. */
+    public static boolean systemRussian() {
+        try {
+            Locale loc = Locale.getDefault();
+            if (loc != null) {
+                String lang = loc.getLanguage();
+                if (lang != null && !lang.isEmpty()) return lang.equalsIgnoreCase("ru");
+            }
+        } catch (Throwable ignored) {
+        }
         try {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client != null && client.getLanguageManager() != null) {
@@ -63,7 +69,15 @@ public final class Lang {
             }
         } catch (Throwable ignored) {
         }
-        return Locale.getDefault().getLanguage().equalsIgnoreCase("ru");
+        return false;
+    }
+
+    public static boolean isRussian() {
+        String mode = ConfigManager.get().langMode;
+        if ("ru".equals(mode)) return true;
+        if ("en".equals(mode)) return false;
+        // AUTO follows the system language of any locale (Russian → RU, everything else → EN).
+        return systemRussian();
     }
 
     /** Pure resolver (no Minecraft/config access), so it can be tested offline. */

@@ -52,13 +52,8 @@ public final class FfmpegInstaller {
         return RUNNING.get();
     }
 
-    /** Starts the background download/extraction; safe to call repeatedly. */
+    /** Starts the background download/extraction; safe to call repeatedly and never blocks the caller. */
     public static void installAsync(boolean userAsked) {
-        FfmpegFinder.FfmpegInfo have = FfmpegFinder.resolve(userAsked);
-        if (have != null) {
-            if (userAsked) Notifier.success("rr.notify.ffmpeg.found", have.path(), have.version());
-            return;
-        }
         if (!isWindows()) {
             if (userAsked) Notifier.error("rr.notify.ffmpeg.install_unsupported");
             return;
@@ -69,6 +64,15 @@ public final class FfmpegInstaller {
         }
         Thread t = new Thread(() -> {
             try {
+                if (!userAsked) {
+                    // Automatic install waits a few seconds so game startup stays light.
+                    try {
+                        Thread.sleep(4000L);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                }
                 FfmpegFinder.FfmpegInfo again = FfmpegFinder.resolve(true);
                 if (again != null) {
                     if (userAsked) Notifier.success("rr.notify.ffmpeg.found", again.path(), again.version());
@@ -97,6 +101,10 @@ public final class FfmpegInstaller {
             }
         }, "ReplayRollback-ffmpeg-install");
         t.setDaemon(true);
+        try {
+            t.setPriority(Thread.MIN_PRIORITY);
+        } catch (Throwable ignored) {
+        }
         t.start();
     }
 

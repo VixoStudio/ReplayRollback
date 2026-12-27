@@ -74,6 +74,13 @@ public final class SettingDefs {
         return s;
     }
 
+    /** Slider whose unit comes from a language key and updates the moment the language changes. */
+    private static Setting sliderUnit(int tab, String id, String fallback, double min, double max, double step, String unitKey, DoubleSupplier get, DoubleConsumer set) {
+        Setting s = slider(tab, id, fallback, min, max, step, "", get, set);
+        s.suffixSupplier = () -> " " + Lang.tr(unitKey);
+        return s;
+    }
+
     private static Setting cycle(int tab, String id, String fallback, Setting.CycleAccess cycle) {
         Setting s = new Setting(tab, id, Setting.Type.CYCLE, fallback);
         s.cycle = cycle;
@@ -152,74 +159,58 @@ public final class SettingDefs {
 
     // ------------------------------------------------------------------ tabs
 
+    private static final int[] QUALITY_CRF = {28, 22, 18, 15};
+    private static final String[] QUALITY_KEYS = {"economy", "standard", "high", "max"};
+
+    private static int nearestQuality(int crf) {
+        int best = 0, bestDist = Integer.MAX_VALUE;
+        for (int i = 0; i < QUALITY_CRF.length; i++) {
+            int d = Math.abs(QUALITY_CRF[i] - crf);
+            if (d < bestDist) {
+                bestDist = d;
+                best = i;
+            }
+        }
+        return best;
+    }
+
     private static void buildRecord(List<Setting> o) {
         int t = TAB_RECORD;
-        o.add(enumCycle(t, "record.engine", "Движок записи", ModConfig.ENGINES, "engine",
-                () -> ModConfig.indexOf(ConfigManager.get().engine, ModConfig.ENGINES),
-                i -> ConfigManager.get().engine = ModConfig.ENGINES[(int) i]));
-        o.add(enumCycle(t, "record.format", "Формат (ffmpeg)", ModConfig.FORMATS, "format",
-                () -> ModConfig.indexOf(ConfigManager.get().format, ModConfig.FORMATS),
-                i -> ConfigManager.get().format = ModConfig.FORMATS[(int) i]));
-        o.add(enumCycle(t, "record.codec", "Видеокодек", ModConfig.CODECS, "codec",
-                () -> ModConfig.indexOf(ConfigManager.get().codec, ModConfig.CODECS),
-                i -> ConfigManager.get().codec = ModConfig.CODECS[(int) i]));
-        o.add(enumCycle(t, "record.preset", "Пресет кодека", ModConfig.PRESETS, "preset",
-                () -> ModConfig.indexOf(ConfigManager.get().preset, ModConfig.PRESETS),
-                i -> ConfigManager.get().preset = ModConfig.PRESETS[(int) i]));
-        o.add(enumCycle(t, "record.rateMode", "Режим качества", ModConfig.RATE_MODES, "rate",
-                () -> ModConfig.indexOf(ConfigManager.get().rateMode, ModConfig.RATE_MODES),
-                i -> ConfigManager.get().rateMode = ModConfig.RATE_MODES[(int) i]));
-        o.add(slider(t, "record.crf", "Качество (CRF)", 12, 38, 1, " CRF",
-                () -> ConfigManager.get().crf, v -> ConfigManager.get().crf = (int) Math.round(v)));
-        o.add(slider(t, "record.bitrateMbps", "Битрейт видео", 2, 60, 1, " " + Lang.tr("rr.unit.mbps"),
-                () -> ConfigManager.get().bitrateMbps, v -> ConfigManager.get().bitrateMbps = (int) Math.round(v)));
+        // Simple, human-friendly recording page. Advanced encoder options stay in the config file
+        // with sensible defaults (MP4 / H.264 / libx264 / AAC).
+        Setting quality = cycle(t, "record.quality", "Качество видео", new Setting.CycleAccess() {
+            @Override
+            public int count() {
+                return QUALITY_KEYS.length;
+            }
+
+            @Override
+            public String currentLabel() {
+                return Lang.tr("rr.enum.quality." + QUALITY_KEYS[nearestQuality(ConfigManager.get().crf)]);
+            }
+
+            @Override
+            public void select(int index) {
+                int i = Math.max(0, Math.min(QUALITY_KEYS.length - 1, index));
+                ModConfig cfg = ConfigManager.get();
+                cfg.crf = QUALITY_CRF[i];
+                cfg.rateMode = "crf";
+            }
+        });
+        quality.cycleIndex = () -> nearestQuality(ConfigManager.get().crf);
+        o.add(quality);
         o.add(numberCycle(t, "record.recFps", "Частота кадров", ModConfig.FPS_OPTIONS, v -> v + " fps",
                 () -> ConfigManager.get().recFps, v -> ConfigManager.get().recFps = (int) v));
-        o.add(numberCycle(t, "record.captureHeight", "Разрешение (высота)", ModConfig.HEIGHTS,
+        o.add(numberCycle(t, "record.captureHeight", "Разрешение", ModConfig.HEIGHTS,
                 v -> v == 0 ? Lang.tr("rr.value.original") : v + "p",
                 () -> ConfigManager.get().captureHeight, v -> ConfigManager.get().captureHeight = (int) v));
-        o.add(enumCycle(t, "record.aspect", "Кадрирование", ModConfig.ASPECTS, "aspect",
+        o.add(enumCycle(t, "record.aspect", "Формат кадра", ModConfig.ASPECTS, "aspect",
                 () -> ModConfig.indexOf(ConfigManager.get().aspect, ModConfig.ASPECTS),
                 i -> ConfigManager.get().aspect = ModConfig.ASPECTS[(int) i]));
-        o.add(text(t, "record.ffmpegPath", "Путь к ffmpeg", 180, new Setting.TextAccess() {
-            @Override
-            public String get() {
-                return ConfigManager.get().ffmpegPath;
-            }
-
-            @Override
-            public void set(String value) {
-                ConfigManager.get().ffmpegPath = value;
-                FfmpegFinder.invalidate();
-            }
-        }));
-        o.add(toggle(t, "record.ffmpegAuto", "Автоустановка ffmpeg",
-                () -> ConfigManager.get().ffmpegAutoInstall ? 1 : 0, v -> {
-                    boolean on = v > 0.5;
-                    ConfigManager.get().ffmpegAutoInstall = on;
-                    if (on && FfmpegFinder.resolve(false) == null) {
-                        dev.replayrollback.util.FfmpegInstaller.installAsync(false);
-                    }
-                }));
-        o.add(action(t, "record.ffmpegCheck", "Проверить ffmpeg", () -> {
-            FfmpegFinder.FfmpegInfo info = FfmpegFinder.resolve(true);
-            if (info == null) Notifier.error("rr.notify.ffmpeg.missing");
-            else Notifier.success("rr.notify.ffmpeg.found", info.path(), info.version());
-        }));
-        o.add(action(t, "record.ffmpegInstall", "Установить ffmpeg", () -> dev.replayrollback.util.FfmpegInstaller.installAsync(true)));
-        o.add(text(t, "record.ffmpegExtra", "Доп. аргументы ffmpeg", 220, new Setting.TextAccess() {
-            @Override
-            public String get() {
-                return ConfigManager.get().ffmpegExtra;
-            }
-
-            @Override
-            public void set(String value) {
-                ConfigManager.get().ffmpegExtra = value;
-            }
-        }));
-        o.add(slider(t, "record.jpegQuality", "Качество JPEG (MJPEG)", 50, 95, 1, "%",
-                () -> ConfigManager.get().jpegQuality, v -> ConfigManager.get().jpegQuality = (int) Math.round(v)));
+        o.add(toggle(t, "record.autoRecord", "Автозапись при входе в мир",
+                () -> ConfigManager.get().autoRecordOnJoin ? 1 : 0, v -> ConfigManager.get().autoRecordOnJoin = v > 0.5));
+        o.add(sliderUnit(t, "record.maxRecMinutes", "Лимит длины записи (0 = нет)", 0, 180, 5, "rr.unit.min",
+                () -> ConfigManager.get().maxRecMinutes, v -> ConfigManager.get().maxRecMinutes = (int) Math.round(v)));
         o.add(text(t, "record.clipsDir", "Папка клипов", 140, new Setting.TextAccess() {
             @Override
             public String get() {
@@ -233,25 +224,36 @@ public final class SettingDefs {
                 ClipLibrary.invalidateThumbs();
             }
         }));
-        o.add(text(t, "record.clipPrefix", "Префикс имён клипов", 32, new Setting.TextAccess() {
+        o.add(action(t, "record.openFolder", "Открыть папку клипов", () -> {
+            if (!ClipLibrary.openFolder()) Notifier.error("rr.notify.folder.failed");
+        }));
+        o.add(toggle(t, "record.ffmpegAuto", "Автоустановка ffmpeg",
+                () -> ConfigManager.get().ffmpegAutoInstall ? 1 : 0, v -> {
+                    boolean on = v > 0.5;
+                    ConfigManager.get().ffmpegAutoInstall = on;
+                    if (on) dev.replayrollback.util.FfmpegInstaller.installAsync(false);
+                }));
+        o.add(action(t, "record.ffmpegCheck", "Проверить ffmpeg", () -> {
+            FfmpegFinder.FfmpegInfo info = FfmpegFinder.resolve(true);
+            if (info == null) Notifier.error("rr.notify.ffmpeg.missing");
+            else Notifier.success("rr.notify.ffmpeg.found", info.path(), info.version());
+        }));
+        o.add(action(t, "record.ffmpegInstall", "Установить ffmpeg", () -> dev.replayrollback.util.FfmpegInstaller.installAsync(true)));
+        o.add(text(t, "record.ffmpegPath", "Путь к ffmpeg (необязательно)", 180, new Setting.TextAccess() {
             @Override
             public String get() {
-                return ConfigManager.get().clipPrefix;
+                return ConfigManager.get().ffmpegPath;
             }
 
             @Override
             public void set(String value) {
-                ConfigManager.get().clipPrefix = value;
+                ConfigManager.get().ffmpegPath = value;
+                FfmpegFinder.invalidate();
             }
         }));
-        o.add(action(t, "record.openFolder", "Открыть папку клипов", ClipLibrary::openFolder));
         Setting openViewer = action(t, "record.openViewer", "Открыть встроенный просмотрщик", null);
         openViewer.screenAction = s -> s.openLatestClip(false);
         o.add(openViewer);
-        o.add(toggle(t, "record.autoRecord", "Автозапись при входе в мир",
-                () -> ConfigManager.get().autoRecordOnJoin ? 1 : 0, v -> ConfigManager.get().autoRecordOnJoin = v > 0.5));
-        o.add(slider(t, "record.maxRecMinutes", "Лимит длины записи (0 = нет)", 0, 180, 5, " " + Lang.tr("rr.unit.min"),
-                () -> ConfigManager.get().maxRecMinutes, v -> ConfigManager.get().maxRecMinutes = (int) Math.round(v)));
     }
 
     private static void buildReplay(List<Setting> o) {
@@ -261,20 +263,16 @@ public final class SettingDefs {
             boolean want = v > 0.5;
             if (want != ConfigManager.get().replayEnabled) RecordingManager.get().toggleReplay(true);
         }));
-        o.add(slider(t, "replay.seconds", "Хранить последних секунд", 10, 120, 5, " " + Lang.tr("rr.unit.sec"),
+        o.add(sliderUnit(t, "replay.seconds", "Хранить последних секунд", 10, 120, 5, "rr.unit.sec",
                 () -> ConfigManager.get().replaySeconds, v -> ConfigManager.get().replaySeconds = (int) Math.round(v)));
-        o.add(slider(t, "replay.saveSeconds", "Сохранять последних секунд", 5, 120, 5, " " + Lang.tr("rr.unit.sec"),
+        o.add(sliderUnit(t, "replay.saveSeconds", "Сохранять последних секунд", 5, 120, 5, "rr.unit.sec",
                 () -> ConfigManager.get().replaySaveSeconds, v -> {
             int sec = (int) Math.round(v);
             ConfigManager.get().replaySaveSeconds = Math.min(sec, ConfigManager.get().replaySeconds);
         }));
-        o.add(numberCycle(t, "replay.fps", "Частота кадров буфера", ModConfig.FPS_OPTIONS, v -> v + " fps",
+        o.add(numberCycle(t, "replay.fps", "Частота кадров повтора", ModConfig.FPS_OPTIONS, v -> v + " fps",
                 () -> ConfigManager.get().replayFps, v -> ConfigManager.get().replayFps = (int) v));
-        o.add(slider(t, "replay.quality", "Качество JPEG буфера", 50, 95, 1, "%",
-                () -> ConfigManager.get().ringQuality, v -> ConfigManager.get().ringQuality = (int) Math.round(v)));
-        o.add(slider(t, "replay.maxMemory", "Лимит памяти буфера", 32, 1024, 32, " " + Lang.tr("rr.unit.mb"),
-                () -> ConfigManager.get().replayMaxMemoryMb, v -> ConfigManager.get().replayMaxMemoryMb = (int) Math.round(v)));
-        o.add(action(t, "replay.pause", "Пауза / продолжить буфер", () -> RecordingManager.get().toggleReplayPause()));
+        o.add(action(t, "replay.pause", "Пауза / продолжить повтор", () -> RecordingManager.get().toggleReplayPause()));
         o.add(action(t, "replay.mark", "Поставить метку в буфере", () -> RecordingManager.get().addMarker()));
         o.add(action(t, "replay.saveNow", "Сохранить последние секунды", () -> RecordingManager.get().saveReplayNow(MinecraftClient.getInstance())));
         o.add(toggle(t, "replay.autoOnJoin", "Включать буфер при входе в мир",
@@ -286,9 +284,9 @@ public final class SettingDefs {
         int t = TAB_ROLLBACK;
         o.add(toggle(t, "rollback.enabled", "Автоснимки состояния",
                 () -> ConfigManager.get().snapshotsEnabled ? 1 : 0, v -> ConfigManager.get().snapshotsEnabled = v > 0.5));
-        o.add(slider(t, "rollback.interval", "Интервал снимков", 1, 60, 1, " " + Lang.tr("rr.unit.sec"),
+        o.add(sliderUnit(t, "rollback.interval", "Интервал снимков", 1, 60, 1, "rr.unit.sec",
                 () -> ConfigManager.get().snapshotIntervalSec, v -> ConfigManager.get().snapshotIntervalSec = (int) Math.round(v)));
-        o.add(slider(t, "rollback.history", "Хранить снимков", 3, 100, 1, " " + Lang.tr("rr.unit.pcs"),
+        o.add(sliderUnit(t, "rollback.history", "Хранить снимков", 3, 100, 1, "rr.unit.pcs",
                 () -> ConfigManager.get().snapshotHistory, v -> ConfigManager.get().snapshotHistory = (int) Math.round(v)));
         o.add(enumCycle(t, "rollback.mode", "Режим отката", ModConfig.ROLLBACK_MODES, "rollback",
                 () -> ModConfig.indexOf(ConfigManager.get().rollbackMode, ModConfig.ROLLBACK_MODES),
@@ -296,15 +294,13 @@ public final class SettingDefs {
         o.add(enumCycle(t, "rollback.target", "Цель F6", ModConfig.ROLLBACK_TARGETS, "rollbackTarget",
                 () -> ModConfig.indexOf(ConfigManager.get().rollbackTarget, ModConfig.ROLLBACK_TARGETS),
                 i -> ConfigManager.get().rollbackTarget = ModConfig.ROLLBACK_TARGETS[(int) i]));
-        o.add(slider(t, "rollback.backTicks", "Откат назад (тиков)", 1, 200, 1, " " + Lang.tr("rr.unit.ticks"),
+        o.add(sliderUnit(t, "rollback.backTicks", "Откат назад (тиков)", 1, 200, 1, "rr.unit.ticks",
                 () -> ConfigManager.get().rollbackBackTicks, v -> ConfigManager.get().rollbackBackTicks = (int) Math.round(v)));
         o.add(toggle(t, "rollback.pingComp", "Лаг-компенсация (ping)",
                 () -> ConfigManager.get().rollbackPingComp ? 1 : 0, v -> ConfigManager.get().rollbackPingComp = v > 0.5));
         o.add(numberCycle(t, "rollback.smooth", "Плавность (тиков)", ModConfig.ROLLBACK_SMOOTH_OPTIONS,
                 v -> v == 0 ? Lang.tr("rr.value.instant") : v + " " + Lang.tr("rr.unit.ticks"),
                 () -> ConfigManager.get().rollbackSmoothTicks, v -> ConfigManager.get().rollbackSmoothTicks = (int) v));
-        o.add(slider(t, "rollback.ticks", "Буфер тиков (20 = 1 с)", 20, 1200, 20, " " + Lang.tr("rr.unit.ticks"),
-                () -> ConfigManager.get().rollbackHistoryTicks, v -> ConfigManager.get().rollbackHistoryTicks = (int) Math.round(v)));
         o.add(action(t, "rollback.snapshotNow", "Создать снимок сейчас", () -> RollbackManager.get().addSnapshot(MinecraftClient.getInstance(), true)));
         o.add(action(t, "rollback.rollbackNow", "Откатиться (F6)", () -> RollbackManager.get().rollbackLatest(MinecraftClient.getInstance())));
         Setting hist = action(t, "rollback.historyList", "История снимков", null);
@@ -433,9 +429,28 @@ public final class SettingDefs {
 
     private static void buildLook(List<Setting> o) {
         int t = TAB_LOOK;
-        o.add(enumCycle(t, "look.langMode", "Язык интерфейса", ModConfig.LANG_MODES, "lang",
-                () -> ModConfig.indexOf(ConfigManager.get().langMode, ModConfig.LANG_MODES),
-                i -> ConfigManager.get().langMode = ModConfig.LANG_MODES[(int) i]));
+        Setting lang = cycle(t, "look.langMode", "Язык интерфейса", new Setting.CycleAccess() {
+            @Override
+            public int count() {
+                return ModConfig.LANG_MODES.length;
+            }
+
+            @Override
+            public String currentLabel() {
+                int idx = ModConfig.indexOf(ConfigManager.get().langMode, ModConfig.LANG_MODES);
+                if (idx == 0) return Lang.tr(Lang.systemRussian() ? "rr.enum.lang.auto_ru" : "rr.enum.lang.auto_en");
+                if (idx == 1) return Lang.tr("rr.enum.lang.ru");
+                return Lang.tr("rr.enum.lang.en");
+            }
+
+            @Override
+            public void select(int index) {
+                int i = Math.max(0, Math.min(ModConfig.LANG_MODES.length - 1, index));
+                ConfigManager.get().langMode = ModConfig.LANG_MODES[i];
+            }
+        });
+        lang.cycleIndex = () -> ModConfig.indexOf(ConfigManager.get().langMode, ModConfig.LANG_MODES);
+        o.add(lang);
         o.add(enumCycle(t, "look.accent", "Акцентный цвет", ModConfig.ACCENTS, "accent",
                 () -> ModConfig.indexOf(ConfigManager.get().accent, ModConfig.ACCENTS),
                 i -> ConfigManager.get().accent = ModConfig.ACCENTS[(int) i]));

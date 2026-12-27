@@ -38,6 +38,8 @@ public final class Setting {
     public double step = 1;
     public int decimals = 0;
     public String suffix = "";
+    /** Optional live suffix (e.g. a translated unit); evaluated on every frame so RU/EN switches instantly. */
+    public java.util.function.Supplier<String> suffixSupplier;
 
     public CycleAccess cycle;
     public DoubleSupplier cycleIndex;

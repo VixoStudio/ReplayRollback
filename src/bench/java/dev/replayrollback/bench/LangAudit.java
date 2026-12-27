@@ -80,6 +80,7 @@ final class LangAudit {
                 {"rr.enum.aspect.", "full", "vertical", "square"},
                 {"rr.enum.audio.", "off", "mic", "system", "custom"},
                 {"rr.enum.lang.", "auto", "ru", "en"},
+                {"rr.enum.quality.", "economy", "standard", "high", "max"},
                 {"rr.enum.accent.", "cyan", "violet", "lime", "amber", "rose", "ice"},
                 {"rr.enum.rollback.", "full", "view"},
                 {"rr.enum.rollbackTarget.", "ticks", "snapshot"},
@@ -121,7 +122,7 @@ final class LangAudit {
             need(en, ru, "rr.opt." + id, missing);
             need(en, ru, "rr.tip." + id, missing);
         }
-        check(settingCount >= 60, "settings discovered: " + settingCount);
+        check(settingCount >= 40, "settings discovered: " + settingCount);
         check(missing.isEmpty(), "missing keys: " + missing);
 
         // The UI should speak plainly: no leftover "buffer" jargon in either language.

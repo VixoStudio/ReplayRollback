@@ -2,9 +2,9 @@ package dev.replayrollback;
 
 import dev.replayrollback.config.ConfigManager;
 import dev.replayrollback.input.HotkeyManager;
+import dev.replayrollback.input.VanillaKeyBindings;
 import dev.replayrollback.record.RecordingManager;
 import dev.replayrollback.rollback.RollbackManager;
-import dev.replayrollback.util.FfmpegFinder;
 import dev.replayrollback.util.FfmpegInstaller;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -24,9 +24,12 @@ public final class ReplayRollbackMod implements ClientModInitializer {
     public void onInitializeClient() {
         ConfigManager.get();
         LOGGER.info("[ReplayRollback] Config: {}", ConfigManager.file());
+        // Mirror hotkeys into vanilla Controls so they can be edited there too.
+        VanillaKeyBindings.registerAll();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             guardTick("hotkeys", () -> HotkeyManager.onTick(client));
+            guardTick("vanilla-keys", VanillaKeyBindings::onClientTick);
             guardTick("recording", () -> RecordingManager.get().onTick(client));
             guardTick("rollback", () -> RollbackManager.get().onTick(client));
         });
@@ -39,10 +42,11 @@ public final class ReplayRollbackMod implements ClientModInitializer {
             }
         });
 
-        // Portable ffmpeg gives normal MP4 (H.264 + AAC) recordings; install it once in the background.
+        // Portable ffmpeg gives normal MP4 (H.264 + AAC) recordings; the check and download run in
+        // a low-priority background thread so game startup is never blocked by probing or I/O.
         if (ConfigManager.get().ffmpegAutoInstall) {
             try {
-                if (FfmpegFinder.resolve() == null) FfmpegInstaller.installAsync(false);
+                FfmpegInstaller.installAsync(false);
             } catch (Throwable t) {
                 LOGGER.warn("[ReplayRollback] Could not start ffmpeg auto-install: {}", t.toString());
             }

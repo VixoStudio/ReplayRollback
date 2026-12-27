@@ -69,6 +69,7 @@ public final class BenchMain {
         benchTickHistoryAndPlanner();
         stressRollback100k();
         benchFrameCopy();
+        benchTextureUpload();
         benchLittleLaw();
 
         File report = new File("build/reports/replayrollback-bench.txt");
@@ -628,6 +629,38 @@ public final class BenchMain {
     }
 
     /** Budget model: how much CPU time per 30 fps frame each stage consumes at 720p. */
+    private static void benchTextureUpload() {
+        int w = 800, h = 420, n = w * h;
+        int[] src = new int[n];
+        int[] tmp = new int[n];
+        for (int i = 0; i < n; i++) src[i] = 0xFF000000 | (i * 0x9E3779B9);
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocateDirect(n * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        java.nio.IntBuffer ib = bb.asIntBuffer();
+        try {
+            Runnable step = () -> {
+                for (int i = 0; i < n; i++) {
+                    int c = src[i];
+                    tmp[i] = (c & 0xFF00FF00) | ((c & 0xFF) << 16) | ((c >>> 16) & 0xFF);
+                }
+                ib.clear();
+                ib.put(tmp, 0, n);
+            };
+            for (int k = 0; k < 40; k++) step.run();
+            int expect = (src[1] & 0xFF00FF00) | ((src[1] & 0xFF) << 16) | ((src[1] >>> 16) & 0xFF);
+            check(ib.get(1) == expect, "ARGB->ABGR conversion matches NativeImage RGBA layout");
+            int iters = 300;
+            long t0 = System.nanoTime();
+            for (int k = 0; k < iters; k++) step.run();
+            double ms = (System.nanoTime() - t0) / 1e6 / iters;
+            double mbPerFrame = n * 4.0 / (1024.0 * 1024.0);
+            line("BENCH bulk texture upload 800x420 (ARGB->ABGR + native IntBuffer.put into direct memory): %.3f ms/frame (%.0f MB/s) vs 336000 per-pixel setColorArgb calls",
+                    ms, mbPerFrame / (ms / 1000.0));
+        } finally {
+            int dup = bb.duplicate().getInt(0);
+            check(dup != 0, "direct buffer readable");
+        }
+    }
+
     private static void benchLittleLaw() {
         int fps = 30;
         // Measure row-flip copy rather than hardcoding it.
@@ -777,7 +810,7 @@ public final class BenchMain {
         check(SettingDefs.TAB_IDS.length == SettingDefs.TAB_COUNT && "sound".equals(SettingDefs.TAB_IDS[SettingDefs.TAB_SOUND]), "sound tab id");
         var settings = SettingDefs.all();
         boolean hasSoundMode = false, hasSoundDevice = false, hasRecordAudio = false, tabsValid = true;
-        boolean hasFfmpegAuto = false, hasFfmpegInstall = false, hasHudSetting = false, hasRecordMode = false;
+        boolean hasFfmpegAuto = false, hasFfmpegInstall = false, hasHudSetting = false, hasRecordMode = false, hasQuality = false;
         int soundCount = 0;
         for (var s : settings) {
             if (s.tab < 0 || s.tab >= SettingDefs.TAB_COUNT) tabsValid = false;
@@ -788,6 +821,7 @@ public final class BenchMain {
             }
             if ("record.ffmpegAuto".equals(s.id)) hasFfmpegAuto = true;
             if ("record.ffmpegInstall".equals(s.id)) hasFfmpegInstall = true;
+            if ("record.quality".equals(s.id)) hasQuality = true;
             if ("record.engine".equals(s.id)) hasRecordMode = true;
             if (s.id != null && s.id.startsWith("record.audio")) hasRecordAudio = true;
             if (s.id != null && s.id.startsWith("hud.")) hasHudSetting = true;
@@ -796,7 +830,8 @@ public final class BenchMain {
         check(hasSoundMode && hasSoundDevice && soundCount >= 8, "Sound tab settings present: " + soundCount);
         check(!hasRecordAudio, "audio settings moved out of Record tab");
         check(!hasHudSetting, "HUD settings removed");
-        check(hasFfmpegAuto && hasFfmpegInstall && hasRecordMode, "auto-install ffmpeg + normal recording settings present");
+        check(hasQuality && hasFfmpegAuto && hasFfmpegInstall, "simple quality + ffmpeg auto-install settings present");
+        check(!hasRecordMode, "technical encoder knobs hidden from the simple menu");
         Files.deleteIfExists(wav.toPath());
         Files.deleteIfExists(dir.toPath());
         System.out.println("SELFTEST audio peak/window + Sound tab wiring: OK (" + settings.size() + " settings)");

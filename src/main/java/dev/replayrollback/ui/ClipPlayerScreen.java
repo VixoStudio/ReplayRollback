@@ -67,6 +67,7 @@ public final class ClipPlayerScreen extends Screen {
     private static final int PANEL_RADIUS = 28;
     private static final Identifier UI_TEX = Identifier.of("replayrollback", "viewer/ui");
     private static final Identifier FRAME_TEX = Identifier.of("replayrollback", "viewer/frame");
+    private static final Identifier TRACK_TEX = Identifier.of("replayrollback", "viewer/track");
 
     private static final int HIT_CLOSE = 1;
     private static final int HIT_MODE_VIEW = 10;
@@ -83,6 +84,9 @@ public final class ClipPlayerScreen extends Screen {
     private static final int HIT_RESET_EDIT = 32;
     private static final int HIT_SAVE_EDIT = 33;
     private static final int HIT_REVEAL = 34;
+    private static final int HIT_ENTER_EDIT = 35;
+    private static final int HIT_TRIM_LEFT = 36;
+    private static final int HIT_TRIM_RIGHT = 37;
     private static final int HIT_SEG_DEL_BASE = 300;
     private static final int HIT_PLAY = 40;
     private static final int HIT_PREV = 41;
@@ -101,6 +105,11 @@ public final class ClipPlayerScreen extends Screen {
     private static final float PREVIEW_X = 24, PREVIEW_Y = 82, PREVIEW_W = 644, PREVIEW_H = 374;
     private static final float SIDE_X = 684, SIDE_Y = 82, SIDE_W = 332, SIDE_H = 514;
     private static final float TRACK_X1 = 40, TRACK_X2 = 652, TRACK_Y = 497, TRACK_H = 12;
+    private static final float TRACK_OX = TRACK_X1 - 12f, TRACK_OY = TRACK_Y - 10f;
+    private static final float TRACK_OW = (TRACK_X2 - TRACK_X1) + 24f, TRACK_OH = TRACK_H + 20f;
+    private static final float TRACK_DENSITY = 2f;
+    private static final int TRACK_TEX_W = Math.round(TRACK_OW * TRACK_DENSITY);
+    private static final int TRACK_TEX_H = Math.round(TRACK_OH * TRACK_DENSITY);
     private static final float CONTROLS_Y = 528, CONTROL_H = 30;
     private static final float VOL_X = 486, VOL_W = 144;
     private static final float[] SPEEDS = {0.25f, 0.5f, 1.0f, 2.0f};
@@ -152,6 +161,10 @@ public final class ClipPlayerScreen extends Screen {
     private NativeImage frameImage;
     private NativeImageBackedTexture frameTexture;
     private int frameW, frameH;
+    private NativeImage trackImage;
+    private NativeImageBackedTexture trackTexture;
+    private BufferedImage trackCanvas;
+    private long trackKey = Long.MIN_VALUE;
     private int currentFrameIndex = -1;
     private int uploadedFrameIndex = -1;
     private int[] latestPixels;
@@ -402,6 +415,18 @@ public final class ClipPlayerScreen extends Screen {
             frameTexture = null;
             frameImage = null;
         }
+        if (trackTexture != null) {
+            try {
+                MinecraftClient c = MinecraftClient.getInstance();
+                if (c != null) c.getTextureManager().destroyTexture(TRACK_TEX);
+                else trackTexture.close();
+            } catch (Throwable ignored) {
+            }
+            trackTexture = null;
+            trackImage = null;
+            trackCanvas = null;
+            trackKey = Long.MIN_VALUE;
+        }
     }
 
     @Override
@@ -518,9 +543,12 @@ public final class ClipPlayerScreen extends Screen {
             requestFrame(currentFrameIndex, true);
         }
         if (playing || px == null) {
-            int next = currentFrameIndex + 1;
-            if (next < s.frameCount()) requestFrame(next, false);
-            if (playing && next + 1 < s.frameCount()) requestFrame(next + 1, false);
+            int lookahead = playing ? 4 : 1;
+            for (int d = 1; d <= lookahead; d++) {
+                int next = currentFrameIndex + d;
+                if (next >= s.frameCount()) break;
+                requestFrame(next, false);
+            }
         }
         syncAudio();
     }
@@ -563,12 +591,7 @@ public final class ClipPlayerScreen extends Screen {
                 frameH = h;
             }
             if (px.length < w * h) return;
-            for (int y = 0; y < h; y++) {
-                int row = y * w;
-                for (int x = 0; x < w; x++) {
-                    frameImage.setColorArgb(x, y, px[row + x]);
-                }
-            }
+            TexUpload.uploadArgb(frameImage, px, w, h);
             frameTexture.upload();
             uploadedFrameIndex = index;
             latestPixels = px;
@@ -802,6 +825,46 @@ public final class ClipPlayerScreen extends Screen {
         segments.add(new long[]{0L, rawDurationMs});
         segScroll = 0;
         refreshPreview();
+        clickSound();
+    }
+
+    /** Returns the pieces of the current sequence inside the result-time range [fromRes, toRes). */
+    private List<long[]> sliceSegments(long fromRes, long toRes) {
+        List<long[]> out = new ArrayList<>();
+        long acc = 0L;
+        for (long[] seg : segments) {
+            long len = Math.max(0L, seg[1] - seg[0]);
+            long r0 = acc;
+            long r1 = acc + len;
+            long a = Math.max(fromRes, r0);
+            long b = Math.min(toRes, r1);
+            if (b > a) {
+                long srcA = seg[0] + (a - r0);
+                long srcB = seg[0] + (b - r0);
+                if (srcB > srcA) out.add(new long[]{srcA, srcB});
+            }
+            acc = r1;
+        }
+        return out;
+    }
+
+    /** Quick trim: keepRight=true removes everything before the playhead, false removes everything after. */
+    private void trimToSide(boolean keepRight) {
+        if (busy || source == null || rawSource == null || loadState != 1) return;
+        long dur = Math.max(1L, source.durationMs());
+        long pos = Math.max(0L, Math.min(dur, playheadMs));
+        if (pos < MIN_PART_MS || dur - pos < MIN_PART_MS) {
+            Notifier.info("rr.viewer.split_edge");
+            return;
+        }
+        List<long[]> next = keepRight ? sliceSegments(pos, dur) : sliceSegments(0L, pos);
+        if (next.isEmpty()) return;
+        segments.clear();
+        segments.addAll(next);
+        segScroll = 0;
+        playheadMs = keepRight ? 0L : Math.max(0L, pos - 1L);
+        refreshPreview();
+        Notifier.success("rr.notify.edit.trimmed", Lang.duration(source.durationMs()));
         clickSound();
     }
 
@@ -1335,32 +1398,77 @@ public final class ClipPlayerScreen extends Screen {
             int sh = Math.max(1, toScreenY(rect[1] + rect[3]) - sy);
             RenderCompat.drawPanel(context, FRAME_TEX, sx, sy, sw, sh, frameW, frameH);
         }
-        // Playhead overlay (native GUI fills, so playback never repaints the whole UI texture).
-        // Kept inside the timeline band: thin line plus a small rounded knob.
-        if (source != null && loadState == 1) {
-            long dur = Math.max(1L, source.durationMs());
-            long pos = Math.max(0L, Math.min(dur, playheadMs));
-            float bx = TRACK_X1 + (TRACK_X2 - TRACK_X1) * (pos / (float) dur);
-            int px = toScreenX(bx);
-            float pscale = Math.max(0.5f, panelW / (float) BASE_W);
-            int y1 = toScreenY(TRACK_Y - 2f);
-            int y2 = toScreenY(TRACK_Y + TRACK_H + 2f);
-            int lw = Math.max(1, Math.round(1.6f * pscale));
-            int accentLight = Theme.accentLight(ConfigManager.get().accent);
-            context.fill(px - lw, y1, px + lw, y2, accentLight);
-            int kcy = toScreenY(TRACK_Y + TRACK_H / 2f);
-            int kr = Math.max(4, Math.round(6.4f * pscale));
-            // Plain filled round thumb (no hollow ring that turned into a gear-like shape when scaled).
-            fillCircleNative(context, px, kcy, kr + 1, 0x99000000);
-            fillCircleNative(context, px, kcy, kr, accentLight);
-        }
+        // Anti-aliased timeline overlay (rounded progress, line and circle knob) drawn from its own
+        // small high-resolution texture so playback never repaints the full UI texture.
+        drawTimelineOverlay(context, client);
     }
 
-    private static void fillCircleNative(DrawContext ctx, int cx, int cy, int r, int color) {
-        for (int dy = -r; dy <= r; dy++) {
-            int w = (int) Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)) + 0.35);
-            ctx.fill(cx - w, cy + dy, cx + w + 1, cy + dy + 1, color);
+    private void ensureTrackTexture(MinecraftClient client) {
+        if (trackTexture != null) return;
+        if (client == null || client.getTextureManager() == null) return;
+        trackCanvas = new BufferedImage(TRACK_TEX_W, TRACK_TEX_H, BufferedImage.TYPE_INT_ARGB);
+        trackImage = new NativeImage(NativeImage.Format.RGBA, TRACK_TEX_W, TRACK_TEX_H, false);
+        trackTexture = new LoopTexture("ReplayRollback viewer timeline", trackImage);
+        client.getTextureManager().registerTexture(TRACK_TEX, trackTexture);
+        trackKey = Long.MIN_VALUE;
+    }
+
+    private long trackKeyOf(long dur, long pos, int accent, int accentLight, int accentDark) {
+        long h = 1125899906842597L;
+        h = 31L * h + pos;
+        h = 31L * h + dur;
+        h = 31L * h + (editMode ? 1 : 0);
+        h = 31L * h + accent;
+        h = 31L * h + accentLight;
+        h = 31L * h + accentDark;
+        if (editMode && rawSource != null) {
+            h = 31L * h + segments.size();
+            for (long[] seg : segments) {
+                h = 31L * h + seg[0];
+                h = 31L * h + seg[1];
+            }
         }
+        return h;
+    }
+
+    private void drawTimelineOverlay(DrawContext context, MinecraftClient client) {
+        if (source == null || loadState != 1 || client == null) return;
+        ensureTrackTexture(client);
+        if (trackTexture == null || trackCanvas == null || trackImage == null) return;
+        long dur = Math.max(1L, source.durationMs());
+        long pos = Math.max(0L, Math.min(dur, playheadMs));
+        ModConfig cfg = ConfigManager.get();
+        int accent = Theme.accent(cfg.accent);
+        int accentLight = Theme.accentLight(cfg.accent);
+        int accentDark = Theme.accentDark(cfg.accent);
+        long key = trackKeyOf(dur, pos, accent, accentLight, accentDark);
+        if (key != trackKey) {
+            Graphics2D g = trackCanvas.createGraphics();
+            try {
+                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+                // Opaque panel-coloured backdrop so the overlay hides the static timeline baked into the UI texture.
+                g.setColor(col(Theme.BG));
+                g.fillRect(0, 0, TRACK_TEX_W, TRACK_TEX_H);
+                g.scale(TRACK_DENSITY, TRACK_DENSITY);
+                g.translate(-TRACK_OX, -TRACK_OY);
+                drawTimeline(g, cfg, accent, accentLight, accentDark, dur, pos);
+            } finally {
+                g.dispose();
+            }
+            int[] pixels = ((DataBufferInt) trackCanvas.getRaster().getDataBuffer()).getData();
+            TexUpload.uploadArgb(trackImage, pixels, TRACK_TEX_W, TRACK_TEX_H);
+            trackTexture.upload();
+            trackKey = key;
+        }
+        int sx = toScreenX(TRACK_OX);
+        int sy = toScreenY(TRACK_OY);
+        int sw = Math.max(1, toScreenX(TRACK_OX + TRACK_OW) - sx);
+        int sh = Math.max(1, toScreenY(TRACK_OY + TRACK_OH) - sy);
+        RenderCompat.drawPanel(context, TRACK_TEX, sx, sy, sw, sh, TRACK_TEX_W, TRACK_TEX_H);
     }
 
     private static int[] videoBaseRect(int vw, int vh) {
@@ -1390,11 +1498,7 @@ public final class ClipPlayerScreen extends Screen {
         g.dispose();
 
         int[] pixels = ((DataBufferInt) canvas.getRaster().getDataBuffer()).getData();
-        int w = texW, h = texH;
-        for (int y = 0; y < h; y++) {
-            int row = y * w;
-            for (int x = 0; x < w; x++) uiImage.setColorArgb(x, y, pixels[row + x]);
-        }
+        TexUpload.uploadArgb(uiImage, pixels, texW, texH);
         uiTexture.upload();
     }
 
@@ -1515,6 +1619,9 @@ public final class ClipPlayerScreen extends Screen {
             case HIT_RESET_EDIT -> Lang.tr("rr.viewer.hover_reset_edit");
             case HIT_SAVE_EDIT -> Lang.tr("rr.viewer.hover_save_edit");
             case HIT_REVEAL -> Lang.tr("rr.viewer.hover_reveal");
+            case HIT_ENTER_EDIT -> Lang.tr("rr.viewer.hover_enter_edit");
+            case HIT_TRIM_LEFT -> Lang.tr("rr.viewer.hover_trim_left");
+            case HIT_TRIM_RIGHT -> Lang.tr("rr.viewer.hover_trim_right");
             case HIT_MUTE -> Lang.tr("rr.viewer.hover_mute");
             case HIT_TIMELINE, HIT_NAME, HIT_SEG_UP, HIT_SEG_DOWN -> null;
             default -> null;
@@ -1541,7 +1648,22 @@ public final class ClipPlayerScreen extends Screen {
             }
         } else if (source != null && dur > 0) {
             float px = x1 + (x2 - x1) * Math.max(0f, Math.min(1f, pos / (float) dur));
-            box(g, x1, y, Math.max(0f, px - x1), h, r, Theme.withAlpha(accent, 120));
+            if (px > x1 + 0.5f) box(g, x1, y, Math.max(h, px - x1), h, r, Theme.withAlpha(accent, 180));
+        }
+        if (source != null && loadState == 1) {
+            // Smooth anti-aliased playhead line + plain circle thumb (Java2D, drawn at 2x density).
+            float px = x1 + (x2 - x1) * Math.max(0f, Math.min(1f, dur > 0 ? pos / (float) dur : 0f));
+            float cy = y + h / 2f;
+            g.setPaint(new java.awt.Color(accentLight, true));
+            g.setStroke(new BasicStroke(2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(new Line2D.Float(px, y - 2.5f, px, y + h + 2.5f));
+            // Soft neutral drop shadow + solid round thumb.
+            g.setPaint(new java.awt.Color(0, 0, 0, 70));
+            g.fill(new Ellipse2D.Float(px - 8.6f, cy - 8.3f, 17.2f, 17.2f));
+            g.setPaint(new java.awt.Color(0, 0, 0, 50));
+            g.fill(new Ellipse2D.Float(px - 9.4f, cy - 8.0f, 18.8f, 18.0f));
+            g.setPaint(new java.awt.Color(accentLight, true));
+            g.fill(new Ellipse2D.Float(px - 6.8f, cy - 6.8f, 13.6f, 13.6f));
         }
     }
 
@@ -1712,6 +1834,10 @@ public final class ClipPlayerScreen extends Screen {
             drawBtn(g, left, cy, maxW, 34f, Lang.tr("rr.viewer.btn_external"), hExt, true, false, false, accent, accentLight);
             hitAdd(HIT_EXTERNAL, left, cy, maxW, 34f);
             cy += 40f;
+            boolean hCut = hoverId == HIT_ENTER_EDIT;
+            drawBtn(g, left, cy, maxW, 30f, Lang.tr("rr.viewer.btn_split_enter"), hCut, false, false, !hasSource, accent, accentLight);
+            hitAdd(HIT_ENTER_EDIT, left, cy, maxW, 30f);
+            cy += 36f;
             boolean hFrame = hoverId == HIT_FRAME;
             drawBtn(g, left, cy, maxW, 30f, busy ? Lang.tr("rr.viewer.busy") : Lang.tr("rr.viewer.btn_frame"), hFrame, false, false, !hasSource || busy, accent, accentLight);
             hitAdd(HIT_FRAME, left, cy, maxW, 30f);
@@ -1810,7 +1936,16 @@ public final class ClipPlayerScreen extends Screen {
             boolean hReset = hoverId == HIT_RESET_EDIT && !disabled && !isFullOriginal();
             drawBtn(g, left + splitW + 6f, cy, resetW, 30f, Lang.tr("rr.viewer.btn_reset_edit"), hReset, false, false, disabled || isFullOriginal(), accent, accentLight);
             hitAdd(HIT_RESET_EDIT, left + splitW + 6f, cy, resetW, 30f);
-            cy += 45f;
+            cy += 36f;
+            // Quick trims: remove everything left or right of the playhead.
+            float trimW = (maxW - 6f) / 2f;
+            boolean hTL = hoverId == HIT_TRIM_LEFT && !disabled;
+            drawBtn(g, left, cy, trimW, 26f, Lang.tr("rr.viewer.btn_trim_left"), hTL, false, false, disabled, accent, accentLight);
+            hitAdd(HIT_TRIM_LEFT, left, cy, trimW, 26f);
+            boolean hTR = hoverId == HIT_TRIM_RIGHT && !disabled;
+            drawBtn(g, left + trimW + 6f, cy, trimW, 26f, Lang.tr("rr.viewer.btn_trim_right"), hTR, false, false, disabled, accent, accentLight);
+            hitAdd(HIT_TRIM_RIGHT, left + trimW + 6f, cy, trimW, 26f);
+            cy += 35f;
 
             // Output file name.
             text(g, Lang.tr("rr.viewer.name"), left, cy + 4f, 11f, 2, Theme.MUTED);
@@ -1946,8 +2081,21 @@ public final class ClipPlayerScreen extends Screen {
             clickSound();
             return true;
         }
+        if (id == HIT_ENTER_EDIT) {
+            switchMode(true);
+            clickSound();
+            return true;
+        }
         if (id == HIT_SPLIT) {
             splitAtPlayhead();
+            return true;
+        }
+        if (id == HIT_TRIM_LEFT) {
+            trimToSide(true);
+            return true;
+        }
+        if (id == HIT_TRIM_RIGHT) {
+            trimToSide(false);
             return true;
         }
         if (id == HIT_RESET_EDIT) {

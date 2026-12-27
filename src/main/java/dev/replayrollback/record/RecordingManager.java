@@ -380,8 +380,18 @@ public final class RecordingManager {
         ModConfig cfg = ConfigManager.get();
         int fps = 0;
         if (video.state() == VideoRecorder.State.RECORDING) fps = Math.max(fps, cfg.recFps);
-        if (cfg.replayEnabled && !ring.isPaused()) fps = Math.max(fps, cfg.replayFps);
+        // Do not encode replay ring frames while a menu/viewer is open: keeps the UI responsive.
+        if (cfg.replayEnabled && !ring.isPaused() && !isScreenOpen()) fps = Math.max(fps, cfg.replayFps);
         return fps;
+    }
+
+    private static boolean isScreenOpen() {
+        try {
+            MinecraftClient client = MinecraftClient.getInstance();
+            return client != null && client.currentScreen != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     public boolean wantsPhoto() {
@@ -404,7 +414,7 @@ public final class RecordingManager {
             if (video.state() == VideoRecorder.State.RECORDING) {
                 video.offer(frame, nowMs);
             }
-            if (cfg.replayEnabled && !ring.isPaused()) {
+            if (cfg.replayEnabled && !ring.isPaused() && !isScreenOpen()) {
                 ring.offer(frame, nowMs);
             }
             if (photoRequested) {
