@@ -1,62 +1,62 @@
 # Replay & Rollback
 
-**Video recording with whole-PC audio, instant replay of the last seconds, clip editing by parts, player state rollback and clean in-game settings.**
+**Запись видео со звуком всего компьютера, мгновенный повтор последних секунд, монтаж клипов по частям, откат состояния игрока и аккуратные настройки в Minecraft.**
 
-Client-side mod for **Fabric 1.21.11 and 1.21.10** (Java 21). Client only — the server and other players do not need it.
+Клиентский мод для **Fabric 1.21.11 и 1.21.10** (Java 21). Только клиент — серверу и другим игрокам мод не нужен.
 
-> ⚠️ **The mod may consume a lot of FPS and PC resources:** video recording, replay frame encoding and ffmpeg put noticeable load on the CPU and GPU, especially at high resolution, at 60 fps and while playing. If FPS drops — lower the resolution or frame rate in the settings, turn replay off (F9) or stop recording (R).
+> ⚠️ **FPS и производительность:** на **слабых ПК** мод может «съедать» много FPS — запись видео, кодирование кадров повтора и ffmpeg заметно нагружают процессор и видеокарту, особенно на высоком разрешении или при 60 fps. При этом **сам мод невероятно сильно оптимизирован** (пакетная загрузка текстур, фоновые потоки, повтор не кодирует кадры при открытом меню или просмотрщике, установка ffmpeg с низким приоритетом) и на обычном компьютере должен потреблять **не так много ресурсов**. Если FPS всё же просел — уменьшите разрешение или частоту кадров в настройках, выключите повтор (F9) или остановите запись (R).
 
-## Features
+## Что умеет
 
-- **Video recording (R):** MP4 (H.264 + AAC, 720p, 30 fps) with whole-PC audio — game, voice chat, music and browser. If ffmpeg is not installed, the mod **downloads a portable build itself** into the config folder and enables MP4 recording; without internet the built-in Motion JPEG `.mov` keeps working with sound.
-- **Whole-PC audio by default:** the built-in WASAPI loopback helper (PortAudio) records the selected playback device. The **Sound** tab lets you choose the source (whole PC / microphone / other device), specific speakers or headphones, refresh the device list and run **Test sound** — the mod records one second and shows the level in percent or warns about silence.
-- **Instant replay:** F9 toggles last-seconds recording, F10 saves the clip, F7 pauses, F8 places a marker. Audio is read at save time and never drifts.
-- **Clip viewer:** built-in player with a smooth antialiased timeline and round thumb, volume, 0.25×–2× speed, frame stepping and looping. View mode has a **Split clip** button, **Open in external player** (opens the file with the system app), **Save PNG frame**, **Export** to MP4/MOV/MKV and **Delete clip** with confirmation.
-- **Clip editing by parts ("Edit"):** move the playhead and press **Split here** — the clip is split into 2, 3 or more parts. Quick trims **Trim left** and **Trim right** keep only the part after or before the playhead. Unwanted parts are removed with ×, the remaining parts **automatically close the gaps and join together**, and the preview immediately plays the edited sequence. **Save result** creates a new clip: own `.mov` files losslessly and without ffmpeg, MP4/MKV/MOV of other formats through ffmpeg. The original is untouched.
-- **Show file:** after any save, a card appears at the bottom with the saved file name and a button that opens Explorer and selects the file.
-- **Player state rollback (K, F6):** snapshots of position, rotation, health and selected hotbar slot; roll back N ticks or to the latest snapshot, smooth animation over 2–10 ticks, ping compensation. World blocks are not rolled back.
-- **Flexible key binds:** all 15 actions can be rebound — keyboard and mouse buttons — both in the mod's Keys tab and in **Minecraft's own Controls → Key Binds** (section "Replay & Rollback"), synced both ways. `Esc`, `Backspace` or `Delete` leaves an action unbound. The menu key can be changed right in the settings and also closes the menu. If the menu key is cleared, **Right Shift** opens it.
-- **Simple ClickGUI on L:** 8 tabs (Record, Sound, Replay, Rollback, Keys, Clips, Look, About), a clear Record tab with **Video quality** (Economy / Standard / High / Maximum), frame rate, resolution and aspect ratio; search across settings, 6 rows of cards, smooth scrolling.
-- **Language:** Russian and English; **Auto** detects the system language (Russian locale → Russian, otherwise English), and the **RU/EN** button in the header switches the language instantly.
-- **Performance:** batched frame and texture uploads without per-pixel work, the replay ring buffer pauses frame encoding while a menu or viewer is open, ffmpeg auto-install runs in the background at low priority.
+- **Обычная запись видео (R):** MP4 (H.264 + AAC, 720p, 30 fps) со звуком всего компьютера — игры, голосового чата, музыки и браузера. Если ffmpeg не установлен, мод **сам скачает портативную сборку** в папку конфигов и включит MP4-запись; без интернета работает встроенный Motion JPEG `.mov` со звуком.
+- **Звук всего ПК по умолчанию:** встроенный WASAPI-loopback помощник (PortAudio) пишет выбранное устройство воспроизведения. Во вкладке **Звук** можно выбрать источник (весь ПК / микрофон / другое устройство), конкретные динамики или наушники, обновить список устройств и нажать **«Проверить звук»** — мод запишет секунду и покажет громкость в процентах или предупредит о тишине.
+- **Мгновенный повтор:** F9 — включить запись последних секунд, F10 — сохранить клип, F7 — пауза, F8 — метка. Звук читается в момент сохранения и не сдвигается.
+- **Просмотрщик клипов:** встроенный плеер с плавным антиалиасным таймлайном и круглым бегунком, громкостью, скоростью 0.25×–2×, шагом по кадрам, циклом. В режиме просмотра есть кнопка **«Разрезать»**, «Во внешнем плеере», «Сохранить кадр PNG», «Экспортировать» в MP4/MOV/MKV и «Удалить клип» с подтверждением.
+- **Монтаж по частям («Правка»):** двигайте ползунок и нажимайте **«Разрезать здесь»** — клип делится на 2, 3 и больше частей. Быстрые обрезки **«Обрезать слева»** и **«Обрезать справа»** оставляют только часть после или до ползунка. Ненужные части удаляются кнопкой ×, оставшиеся **автоматически сдвигаются и склеиваются** (дырка закрывается), а предпросмотр сразу проигрывает готовую последовательность. «Сохранить результат» создаёт новый клип: собственные `.mov` — без потери качества и без ffmpeg, MP4/MKV/MOV других форматов — через ffmpeg. Исходник не меняется.
+- **«Показать файл»:** после любого сохранения в панели появляется карточка с именем сохранённого файла и кнопкой, которая открывает проводник и выделяет его.
+- **Откат состояния игрока (K, F6):** снимки позиции, поворота, здоровья и слота; откат на N тиков или к последнему снимку, плавная анимация за 2–10 тиков, компенсация пинга. Блоки мира не откатываются.
+- **Гибкие клавиши:** все 15 действий переназначаются — клавиатура и кнопки мыши (ЛКМ/ПКМ/СКМ/боковые) — как во вкладке «Клавиши» мода, так и в **«Управление → Клавиши» Minecraft** (раздел Replay & Rollback), с синхронизацией в обе стороны. `Esc`, `Backspace` или `Delete` при захвате оставляют действие без клавиши. Клавишу меню можно поменять прямо в настройках; она же закрывает меню. Если клавиша меню не назначена, меню открывается по Right Shift.
+- **Простой ClickGUI на L:** 8 вкладок (Запись, Звук, Повтор, Откат, Клавиши, Клипы, Вид, О моде), понятная вкладка «Запись» с выбором «Качество видео» (Экономное / Обычное / Высокое / Максимальное), частотой кадров, разрешением и форматом кадра; поиск по настройкам, 6 строк карточек, плавная прокрутка.
+- **Язык:** русский и английский; режим «авто» определяет язык по системе (русская локаль → русский, иначе английский), кнопка **RU/EN** в шапке переключает язык мгновенно.
+- **Оптимизация:** пакетная загрузка кадров и текстур без попиксельной обработки, буфер повтора не кодирует кадры при открытом меню/просмотрщике, автоустановка ffmpeg идёт в фоне с низким приоритетом.
 
-## Installation
+## Установка
 
-1. Install Fabric Loader for Minecraft **1.21.11** or **1.21.10**.
-2. Put into `mods`:
-   - `replayrollback-1.0.0.jar` (Minecraft 1.21.11) or `replayrollback-1.0.0-mc1.21.10.jar` (Minecraft 1.21.10);
-   - **Fabric API** for the matching version (required).
-3. Launch the game and press **L**.
+1. Установите Fabric Loader для Minecraft **1.21.11** или **1.21.10**.
+2. Положите в `mods`:
+   - `replayrollback-1.0.0.jar` (Minecraft 1.21.11) или `replayrollback-1.0.0-mc1.21.10.jar` (Minecraft 1.21.10);
+   - **Fabric API** соответствующей версии (обязателен).
+3. Запустите игру и нажмите **L**.
 
-ffmpeg does not need to be installed manually: on first launch without ffmpeg the mod downloads a portable build into `config/replayrollback-ffmpeg/ffmpeg.exe` (internet required). You can disable auto-install and set your own ffmpeg path in the recording settings.
+ffmpeg устанавливать вручную не обязательно: при первом запуске без ffmpeg мод сам скачает портативную сборку в `config/replayrollback-ffmpeg/ffmpeg.exe` (нужен интернет). Можно отключить автоустановку и указать свой путь к ffmpeg в настройках записи.
 
-## Default hotkeys
+## Горячие клавиши по умолчанию
 
-| Action | Key |
+| Действие | Клавиша |
 |---|---|
-| Open / close menu | L (Right Shift if cleared) |
-| Start / stop recording | R |
-| Replay buffer on / off | F9 |
-| Save last seconds | F10 |
-| Pause replay recording | F7 |
-| Marker | F8 |
-| State snapshot | K |
-| Roll back to the latest snapshot | F6 |
-| PNG frame snapshot | F4 |
-| Viewer: play / pause | Space |
-| Viewer: step back / forward | ← / → |
-| Viewer: seek −1 s / +1 s | , / . |
-| Viewer: playback speed | V |
+| Открыть / закрыть меню | L (если стёрта — Right Shift) |
+| Начать / остановить запись | R |
+| Запись последних секунд вкл / выкл | F9 |
+| Сохранить последние секунды | F10 |
+| Пауза записи последних секунд | F7 |
+| Метка | F8 |
+| Снимок состояния | K |
+| Откатиться к последнему снимку | F6 |
+| Кадр PNG | F4 |
+| Просмотр: плей / пауза | Space |
+| Просмотр: шаг назад / вперёд | ← / → |
+| Просмотр: −1 с / +1 с | , / . |
+| Просмотр: скорость | V |
 
-## Compatibility and limitations
+## Совместимость и ограничения
 
-- **Minecraft:** 1.21.11 and 1.21.10, Fabric Loader 0.17.3+, Fabric API, Java 21.
-- **Client only:** not needed on the server; does not modify the world or bypass anti-cheats.
-- Loopback audio capture and ffmpeg auto-install are Windows x64 only; on other OSes built-in MJPEG and a manual ffmpeg path are available.
-- ffmpeg is required for editing foreign formats (not own `.mov`) and for microphone/custom audio devices (DirectShow).
-- Rollback does not revert world blocks, mobs, inventory (except the selected slot) or damage; a server with anti-cheats may move the player back.
-- **The mod may consume a lot of FPS and CPU/GPU resources while recording or replaying** — see the warning above.
+- **Minecraft:** 1.21.11 и 1.21.10, Fabric Loader 0.17.3+, Fabric API, Java 21.
+- **Только клиент:** не требуется на сервере; не меняет мир и не обходит античиты.
+- Loopback-захват звука и автоустановка ffmpeg — Windows x64; на других ОС доступны встроенный MJPEG и ручной путь к ffmpeg.
+- Для монтажа чужих форматов (не собственных `.mov`) и для микрофона/своего устройства нужен ffmpeg.
+- Откат не откатывает блоки мира, мобов, инвентарь (кроме выбранного слота) и урон; сервер с античитом может вернуть игрока.
+- **FPS:** на слабых ПК мод может потреблять много FPS во время записи или повтора, но сам мод сильно оптимизирован и на обычном ПК должен расходовать не так много ресурсов — см. предупреждение выше.
 
-## License
+## Лицензия
 
-MIT. Third-party components: Inter fonts (SIL OFL 1.1), PortAudio (MIT), UI template (MIT). License texts are in `THIRD-PARTY.md`, `LICENSE` and inside the jar (`assets/replayrollback/licenses/`).
+MIT. Сторонние компоненты: шрифты Inter (SIL OFL 1.1), PortAudio (MIT), шаблон интерфейса (MIT). Тексты лицензий — в `THIRD-PARTY.md`, `LICENSE` и внутри jar (`assets/replayrollback/licenses/`).

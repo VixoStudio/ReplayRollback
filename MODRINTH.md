@@ -4,7 +4,7 @@
 
 Client-side mod for **Fabric 1.21.11 and 1.21.10** (Java 21). Client only — the server and other players do not need it.
 
-> ⚠️ **The mod may consume a lot of FPS and PC resources:** video recording, replay frame encoding and ffmpeg put noticeable load on the CPU and GPU, especially at high resolution, at 60 fps and while playing. If FPS drops — lower the resolution or frame rate in the settings, turn replay off (F9) or stop recording (R).
+> ⚠️ **FPS and performance:** on **weak PCs** the mod may consume a lot of FPS — video recording, replay frame encoding and ffmpeg put noticeable load on the CPU and GPU, especially at high resolution or 60 fps. However, **the mod itself is heavily optimized** (batched texture uploads, background workers, replay encoding paused while a menu or viewer is open, low-priority ffmpeg install) and should use **relatively few resources** on a normal PC. If FPS drops — lower the resolution or frame rate in the settings, turn replay off (F9) or stop recording (R).
 
 ## Features
 
@@ -55,7 +55,7 @@ ffmpeg does not need to be installed manually: on first launch without ffmpeg th
 - Loopback audio capture and ffmpeg auto-install are Windows x64 only; on other OSes built-in MJPEG and a manual ffmpeg path are available.
 - ffmpeg is required for editing foreign formats (not own `.mov`) and for microphone/custom audio devices (DirectShow).
 - Rollback does not revert world blocks, mobs, inventory (except the selected slot) or damage; a server with anti-cheats may move the player back.
-- **The mod may consume a lot of FPS and CPU/GPU resources while recording or replaying** — see the warning above.
+- **FPS:** may consume a lot of FPS on weak PCs while recording or replaying, but the mod is heavily optimized and should use relatively few resources on a normal PC — see the warning above.
 
 ## License
 
