@@ -1,0 +1,24 @@
+# Gradle / Loom / local runtime
+.gradle/
+build/
+run/
+logs/
+config/
+
+# Local-only project journals (never published)
+Errors.md
+NewsObnovlenie.md
+
+# IDEs / OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+Thumbs.db
+
+# Java crash dumps
+hs_err_pid*
+replay_hs_err_pid*

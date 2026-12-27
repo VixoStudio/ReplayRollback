@@ -1,0 +1,90 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'java'
+}
+
+// Target Minecraft version: -Pmc=1.21.11 (default 1.21.11), optional 1.21.10.
+// Mapping/Fabric API values for each target live in versions/<mc>.properties.
+def targetMc = (project.findProperty("mc") ?: "1.21.11").toString()
+def versionProps = new Properties()
+def versionPropsFile = file("versions/${targetMc}.properties")
+if (versionPropsFile.exists()) {
+    versionPropsFile.withInputStream { versionProps.load(it) }
+}
+def prop = { String key, Object fallback ->
+    def value = versionProps.getProperty(key)
+    if (value == null || value.isEmpty()) {
+        value = project.findProperty(key)
+    }
+    return (value == null || value.isEmpty()) ? fallback : value.toString()
+}
+def mcVersion = targetMc
+def yarnMappings = prop("yarn_mappings", project.yarn_mappings)
+def loaderVersion = prop("loader_version", project.loader_version)
+def fabricVersion = prop("fabric_version", project.fabric_version)
+def mcDependency = prop("mc_dependency", mcVersion)
+def modVersion = "${mod_version}"
+version = mcVersion == "1.21.11" ? modVersion : "${modVersion}-mc${mcVersion}"
+group = "${maven_group}"
+
+base {
+    archivesName = "${archives_base_name}"
+}
+
+sourceSets {
+    main {
+        // Version-specific compatibility bridges (rendering / input).
+        java.srcDir "src/compat/${targetMc}/java"
+    }
+    bench {
+        // Offline self-tests and benchmarks (pure-Java classes + localisation/config checks; never packaged into the mod jar).
+        java.srcDir "src/bench/java"
+        compileClasspath = sourceSets.main.output + configurations.compileClasspath
+        runtimeClasspath = output + compileClasspath
+    }
+}
+
+tasks.register("bench", JavaExec) {
+    group = "verification"
+    description = "Runs offline self-tests and micro-benchmarks (JPEG, MOV, ring buffer, rollback planner)."
+    dependsOn tasks.named("benchClasses")
+    classpath = sourceSets.bench.runtimeClasspath
+    mainClass = "dev.replayrollback.bench.BenchMain"
+    args = ((project.findProperty("benchArgs") ?: "") as String).split(" ").findAll { !it.isEmpty() }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = "https://maven.fabricmc.net/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    mappings "net.fabricmc:yarn:${yarnMappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${loaderVersion}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabricVersion}"
+}
+
+processResources {
+    inputs.property "version", modVersion
+    inputs.property "mc_dependency", mcDependency
+    filesMatching("fabric.mod.json") {
+        expand version: modVersion, mc_dependency: mcDependency
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = "UTF-8"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.base.archivesName.get()}" }
+    }
+}

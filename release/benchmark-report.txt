@@ -1,0 +1,23 @@
+SELFTEST mov/trim/commands: OK
+SELFTEST JpegRing: OK
+SELFTEST FramePool: OK
+SELFTEST TickHistory/RollbackPlanner: OK
+SELFTEST FrameStats: OK
+SELFTEST config schema 1/2/3 -> 4 + mouse keys + ffmpeg/audio defaults: OK
+SELFTEST audio peak/window + Sound tab wiring: OK (76 settings)
+SELFTEST segment editing (concat audio, SegmentFrameSource, multi-range MOV, MediaInfo MP4, ffmpeg join args): OK
+SELFTEST viewer/editor (decode, seek, trim, middle cut, cache, temp cleanup): OK
+BENCH jpeg 1280x720 q80: avg 15.86 ms/frame, 63.0 fps single-thread, 52.9 KB/frame, wall 635 ms
+BENCH jpeg 1920x1080 q80: avg 34.37 ms/frame, 29.1 fps single-thread, 116.4 KB/frame, wall 550 ms
+BENCH jpeg parallel 720p x1 workers: 64.6 fps (743 ms for 48 frames, avg 52.8 KB)
+BENCH jpeg parallel 720p x2 workers: 127.3 fps (377 ms for 48 frames, avg 52.8 KB)
+BENCH jpeg parallel 720p x4 workers: 222.1 fps (216 ms for 48 frames, avg 52.8 KB)
+BENCH mov 720p 90 frames (3 s): write+moov 11.3 ms (368.6 MB/s), read index 5.89 ms, trim 1 s -> 31 frames 7.6 ms, size 4.18 MB
+BENCH FramePool acquire+release 720p: 55.9 ns/op over 500000 cycles, wrappers allocated=6 reused=500001
+BENCH JpegRing: 1000000 adds (window eviction + capacity) in 19.0 ms = 19.0 ns/add; size=1092/3600 bytes=192.0 MB; 10k snapshotSince(10 s) avg count=1001 in 314.9 ms
+BENCH TickHistory: 1000000 pushes + 1000000 ticksAgo reads in 43.1 ms = 43.1 ns per push+read (size=400 cap=400)
+BENCH RollbackPlanner: 200000 plans / 800000 interpolation steps in 11.1 ms = 13.9 ns/step
+STRESS rollback 100000 iters (push + 40-tick lookup + 4-step smooth plan): 28.1 ms = 281 ns/iter; batch1 14.7 ms, batch5 3.1 ms (no growth), ring cap constant 400
+BENCH PBO->heap row-flip copy 720p RGBA (3.52 MB): 0.189 ms/frame = 18562 MB/s (CPU side only, no GL)
+MODEL render-thread budget per 720p frame @30 fps: fill-PBO issue ~0.05-0.20 ms + deferred drain copy 0.162 ms = 1.1% of a 33.3 ms frame; JPEG encoding runs on 4 ring encoder worker(s) and never on the render thread
+AUDIT lang: 528 keys x2 (parity OK), 61 settings with opt+tip, 242 literal keys, 3168 glyph checks OK; sample: Auto/Авто, Mbps/Мбит/с

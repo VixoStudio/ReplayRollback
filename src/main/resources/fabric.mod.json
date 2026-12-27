@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "replayrollback",
+  "version": "${version}",
+  "name": "Replay & Rollback",
+  "description": "Запись видео со звуком всего компьютера (игра, голосовой чат, музыка, браузер), повтор последних секунд, монтаж клипов по частям, экспорт, откат состояния игрока, автозапись MP4 с автоустановкой ffmpeg и настройки по клавише L. Клиентский мод для Fabric 1.21.11 / 1.21.10.",
+  "license": "MIT",
+  "icon": "assets/replayrollback/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "dev.replayrollback.ReplayRollbackMod"
+    ]
+  },
+  "mixins": [
+    "replayrollback.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.17.3",
+    "minecraft": "${mc_dependency}",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
