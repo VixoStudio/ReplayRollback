@@ -184,3 +184,15 @@ powershell -ExecutionPolicy Bypass -File .\build-all.ps1
 - Код мода: **MIT**, © 2026 Replay & Rollback contributors (см. `LICENSE`).
 - Сторонние компоненты: шрифты **Inter** (SIL OFL 1.1), **PortAudio** (MIT), шаблон интерфейса (MIT, © 2026 VixoStudio). Тексты лицензий — в [`THIRD-PARTY.md`](THIRD-PARTY.md) и `src/main/resources/assets/replayrollback/licenses/`.
 - **ffmpeg** не распространяется с модом: мод скачивает портативную сборку по запросу пользователя или использует уже установленный ffmpeg.
+
+---
+
+## 8. Безопасность и целостность версий
+
+- **Обе версии собраны из этого репозитория** (коммит `ae83c83`, исходники открыты, обфускации нет): `replayrollback-1.0.0.jar` для Minecraft 1.21.11 и `replayrollback-1.0.0-mc1.21.10.jar` для 1.21.10.
+- **Контрольные суммы SHA-256** (файл [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt)):
+  - `replayrollback-1.0.0.jar` — `C0889E6C626A6412B31447F844B5B9584E3E3A2C4CA4B98441B18A8273BE7DFC`;
+  - `replayrollback-1.0.0-mc1.21.10.jar` — `151AECDA0DBA157186168CE7B3A65BF4A4E6939EA09BB8E072256A43F2A2E460`.
+- **Что внутри jar:** только классы мода, локализация, шрифты Inter, лицензии, иконка и встроенный помощник записи звука `assets/replayrollback/native/win-x64/rr-audio-capture.exe` (973 534 Б). В jar нет конфигов, логов, токенов, паролей и посторонних файлов. Исходник помощника и скрипт сборки — в [`native/`](native).
+- **ffmpeg не входит в jar:** мод скачивает портативную сборку только при включённой автоустановке с официальных источников (gyan.dev, запасной — BtbN) либо использует указанный пользователем путь.
+- Проверить файл перед установкой: `certutil -hashfile replayrollback-1.0.0.jar SHA256` (сумма должна совпасть с указанной выше). Готовые файлы также прикреплены к GitHub Release.
