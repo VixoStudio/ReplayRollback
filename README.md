@@ -189,7 +189,7 @@ powershell -ExecutionPolicy Bypass -File .\build-all.ps1
 
 ## 8. Безопасность и целостность версий
 
-- **Обе версии собраны из этого репозитория** (коммит `ae83c83`, исходники открыты, обфускации нет): `replayrollback-1.0.0.jar` для Minecraft 1.21.11 и `replayrollback-1.0.0-mc1.21.10.jar` для 1.21.10.
+- **Обе версии собраны из этого репозитория** (код мода соответствует коммиту `d4f6cc2`, исходники открыты, обфускации нет): `replayrollback-1.0.0.jar` для Minecraft 1.21.11 и `replayrollback-1.0.0-mc1.21.10.jar` для 1.21.10.
 - **Контрольные суммы SHA-256** (файл [`release/SHA256SUMS.txt`](release/SHA256SUMS.txt)):
   - `replayrollback-1.0.0.jar` — `C0889E6C626A6412B31447F844B5B9584E3E3A2C4CA4B98441B18A8273BE7DFC`;
   - `replayrollback-1.0.0-mc1.21.10.jar` — `151AECDA0DBA157186168CE7B3A65BF4A4E6939EA09BB8E072256A43F2A2E460`.
