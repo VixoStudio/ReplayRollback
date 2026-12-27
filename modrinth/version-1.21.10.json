@@ -1,6 +1,6 @@
 {
   "name": "Replay & Rollback 1.0.0 (Minecraft 1.21.10)",
-  "version_number": "1.0.0",
+  "version_number": "1.0.0-mc1.21.10",
   "version_type": "release",
   "game_versions": ["1.21.10"],
   "loaders": ["fabric"],
