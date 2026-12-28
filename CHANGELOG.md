@@ -2,12 +2,12 @@
 
 ## 1.0.1 — 2026-12-28
 
-Технический выпуск: игровой код мода не менялся  обновлена воспроизводимая сборка встроенного помощника записи звука и jar-файлов.
+Технический выпуск: игровой код мода не менялся, обновлена воспроизводимая сборка встроенного помощника записи звука и jar-файлов.
 
-- **Воспроизводимая сборка `rr-audio-capture.exe`:** `native/build-audio-helper.ps1` теперь использует закреплённые исходники PortAudio 19.8 (коммит `628552cae0e9fefc3d035cc86ad93fa7574928cf`  MIT)  закреплённый тулчейн MinGW-w64 16.2.0 и проверку SHA-256 всех загружаемых архивов; добавлены детерминированные флаги (`-Wl --no-insert-timestamp`  `ar rcsD`  `-ffile-prefix-map`  `-fno-ident`  статическая сборка со stripping). Повторная сборка в другом каталоге/на CI даёт тот же файл: 365 568 Б  SHA-256 `407E36CC0FC61408D2D4CC5400ED7AF03C3F7C36F99BA37144E26484AA12B3A7`.
-- **GitHub Actions `.github/workflows/verify-build.yml`:** на каждый push/PR собирает помощник из закреплённых исходников и сверяет SHA-256 с закоммиченным exe  запускает `bench`  собирает оба jar на закреплённом Temurin JDK 21.0.13.1+2  сверяет SHA-256 с `release/SHA256SUMS.txt` и встроенным exe  выкладывает артефакты; на теге `v*` прикрепляет их к GitHub Release.
-- **Пересобраны jar версии 1.0.1:** `replayrollback-1.0.1.jar` — 1 142 979 Б  SHA-256 `DA55B1FD0F7C2E0F0DE4F5C6B9D086E02376949A48E04AEE18000B8C69BA8B9C`; `replayrollback-1.0.1-mc1.21.10.jar` — 1 142 977 Б  SHA-256 `D393F301DE822FD178827E191A25F54876CFF736D75B1C54008A329D3A9FCA3D`.
-- **Документация:** добавлены `native/README.md` и `release/RELEASE_NOTES.md`  обновлены раздел «Безопасность и целостность версий» в `README.md` и описания Modrinth.
+- **Воспроизводимая сборка `rr-audio-capture.exe`:** `native/build-audio-helper.ps1` теперь использует закреплённые исходники PortAudio 19.8 (коммит `628552cae0e9fefc3d035cc86ad93fa7574928cf`, MIT), закреплённый тулчейн MinGW-w64 16.2.0 и проверку SHA-256 всех загружаемых архивов; добавлены детерминированные флаги (`-Wl,--no-insert-timestamp`, `ar rcsD`, `-ffile-prefix-map`, `-fno-ident`, статическая сборка со stripping). Повторная сборка в другом каталоге/на CI даёт тот же файл: 365 568 Б, SHA-256 `407E36CC0FC61408D2D4CC5400ED7AF03C3F7C36F99BA37144E26484AA12B3A7`.
+- **GitHub Actions `.github/workflows/verify-build.yml`:** на каждый push/PR собирает помощник из закреплённых исходников и сверяет SHA-256 с закоммиченным exe, запускает `bench`, собирает оба jar на закреплённом Temurin JDK 21.0.13.1+2, сверяет SHA-256 с `release/SHA256SUMS.txt` и встроенным exe, выкладывает артефакты; на теге `v*` прикрепляет их к GitHub Release.
+- **Пересобраны jar версии 1.0.1:** `replayrollback-1.0.1.jar` — 1 142 979 Б, SHA-256 `DA55B1FD0F7C2E0F0DE4F5C6B9D086E02376949A48E04AEE18000B8C69BA8B9C`; `replayrollback-1.0.1-mc1.21.10.jar` — 1 142 977 Б, SHA-256 `D393F301DE822FD178827E191A25F54876CFF736D75B1C54008A329D3A9FCA3D`.
+- **Документация:** добавлены `native/README.md` и `release/RELEASE_NOTES.md`, обновлены раздел «Безопасность и целостность версий» в `README.md` и описания Modrinth.
 
 ## 1.0.0 — 2026-12-27
 
