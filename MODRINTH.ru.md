@@ -57,6 +57,12 @@ ffmpeg устанавливать вручную не обязательно: п
 - Откат не откатывает блоки мира, мобов, инвентарь (кроме выбранного слота) и урон; сервер с античитом может вернуть игрока.
 - **FPS:** на слабых ПК мод может потреблять много FPS во время записи или повтора, но сам мод сильно оптимизирован и на обычном ПК должен расходовать не так много ресурсов — см. предупреждение выше.
 
+## Исходный код и проверка сборки
+
+- **Исходный код:** https://github.com/VixoStudio/ReplayRollback (тег релиза `v1.0.1`), лицензия MIT.
+- **Встроенный помощник:** `rr-audio-capture.exe` (WASAPI loopback, PortAudio MIT) собирается из `native/rr-audio-capture.cpp` и PortAudio 19.8 (коммит `628552cae0e9fefc3d035cc86ad93fa7574928cf`) закреплённым MinGW-w64 16.2.0 с проверкой SHA-256 архивов; см. `native/build-audio-helper.ps1` и `native/README.md`.
+- **Воспроизводимые сборки:** `rr-audio-capture.exe` (SHA-256 `407e36cc0fc61408d2d4cc5400ed7af03c3f7c36f99ba37144e26484aa12b3a7`), `replayrollback-1.0.1.jar` (SHA-256 `da55b1fd0f7c2e0f0de4f5c6b9d086e02376949a48e04aee18000b8c69ba8b9c`) и `replayrollback-1.0.1-mc1.21.10.jar` (SHA-256 `d393f301de822fd178827e191a25f54876cff736d75b1c54008a329d3a9fca3d`) пересобираются из исходников в GitHub Actions (`.github/workflows/verify-build.yml`) на каждый push; CI сверяет хэши с закоммиченными/загруженными файлами и прикрепляет артефакты к GitHub Release.
+
 ## Лицензия
 
 MIT. Сторонние компоненты: шрифты Inter (SIL OFL 1.1), PortAudio (MIT), шаблон интерфейса (MIT). Тексты лицензий — в `THIRD-PARTY.md`, `LICENSE` и внутри jar (`assets/replayrollback/licenses/`).

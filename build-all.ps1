@@ -25,6 +25,13 @@ $versions = Get-ChildItem (Join-Path $PSScriptRoot "versions") -Filter "*.proper
     ForEach-Object { $_.BaseName } |
     Sort-Object { [version]($_ -replace '[^0-9.].*$', '') } -Descending
 
+# Reproducible native audio helper (pinned PortAudio + MinGW-w64 sources, verified by SHA-256).
+Write-Host "== Rebuilding native audio helper (pinned sources, reproducible) =="
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "native\build-audio-helper.ps1")
+if ($LASTEXITCODE -ne 0) {
+    throw "Native audio helper build failed"
+}
+
 # Offline tests + benchmarks + localisation/glyph audit (does not launch Minecraft).
 Write-Host "== Running offline bench/tests for Minecraft 1.21.11 =="
 & .\gradlew.bat bench "-Pmc=1.21.11" --console=plain

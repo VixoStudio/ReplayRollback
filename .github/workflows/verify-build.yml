@@ -1,0 +1,118 @@
+name: Verify reproducible build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install pinned Temurin JDK 21.0.13.1+2
+        shell: pwsh
+        run: |
+          $jdkUrl = "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip"
+          $jdkSha = "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2"
+          $jdkZip = Join-Path $env:RUNNER_TEMP "jdk21.zip"
+          Invoke-WebRequest -Uri $jdkUrl -OutFile $jdkZip -UseBasicParsing
+          $actual = (Get-FileHash $jdkZip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $jdkSha) { throw "JDK SHA-256 mismatch: $actual" }
+          $jdkDir = Join-Path $env:RUNNER_TEMP "jdk21"
+          Expand-Archive -LiteralPath $jdkZip -DestinationPath $jdkDir -Force
+          $jdkHome = Get-ChildItem $jdkDir -Directory | Select-Object -First 1 -ExpandProperty FullName
+          "JAVA_HOME=$jdkHome" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "$jdkHome\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Build native helper from pinned sources and verify hash
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path build-ci | Out-Null
+          & .\native\build-audio-helper.ps1 -OutPath (Join-Path (Get-Location) "build-ci\rr-audio-capture.exe")
+          if ($LASTEXITCODE -ne 0) { throw "Native helper build failed" }
+          $built = (Get-FileHash build-ci\rr-audio-capture.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $committed = (Get-FileHash src\main\resources\assets\replayrollback\native\win-x64\rr-audio-capture.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Built helper:     $built"
+          Write-Host "Committed helper: $committed"
+          if ($built -ne $committed) { throw "Native helper hash mismatch: rebuilt $built != committed $committed" }
+
+      - name: Build mod jars and verify hashes
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\gradlew.bat bench "-Pmc=1.21.11" --console=plain
+          if ($LASTEXITCODE -ne 0) { throw "bench task failed" }
+
+          .\gradlew.bat clean build "-Pmc=1.21.11" --console=plain
+          if ($LASTEXITCODE -ne 0) { throw "build 1.21.11 failed" }
+          Copy-Item build\libs\replayrollback-1.0.1.jar build-ci\replayrollback-1.0.1.jar -Force
+
+          .\gradlew.bat clean build "-Pmc=1.21.10" --console=plain
+          if ($LASTEXITCODE -ne 0) { throw "build 1.21.10 failed" }
+          Copy-Item build\libs\replayrollback-1.0.1-mc1.21.10.jar build-ci\replayrollback-1.0.1-mc1.21.10.jar -Force
+
+          $expected = @{}
+          foreach ($line in Get-Content release\SHA256SUMS.txt) {
+            if ($line -match '^([0-9A-Fa-f]{64})\s+\*?(.+)$') { $expected[$Matches[2].Trim()] = $Matches[1].ToLowerInvariant() }
+          }
+          $helperSha = (Get-FileHash src\main\resources\assets\replayrollback\native\win-x64\rr-audio-capture.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $jarNames = @("replayrollback-1.0.1.jar", "replayrollback-1.0.1-mc1.21.10.jar")
+          foreach ($name in $jarNames) {
+            $file = Join-Path "build-ci" $name
+            $actual = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            Write-Host "$name SHA-256: $actual"
+            if (-not $expected.ContainsKey($name)) { throw "release\SHA256SUMS.txt has no entry for $name" }
+            if ($actual -ne $expected[$name]) { throw "Jar hash mismatch for ${name}: rebuilt $actual != expected $($expected[$name])" }
+            $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $file))
+            try {
+              $entry = $zip.Entries | Where-Object { $_.FullName -eq "assets/replayrollback/native/win-x64/rr-audio-capture.exe" } | Select-Object -First 1
+              if (-not $entry) { throw "$name does not contain the native helper" }
+              $stream = $entry.Open()
+              try {
+                $sha = [System.Security.Cryptography.SHA256]::Create()
+                $embedded = ([BitConverter]::ToString($sha.ComputeHash($stream)) -replace "-", "").ToLowerInvariant()
+              } finally { $stream.Dispose() }
+            } finally { $zip.Dispose() }
+            if ($embedded -ne $helperSha) { throw "Embedded helper mismatch in ${name}: $embedded != $helperSha" }
+          }
+
+          $sums = @()
+          foreach ($name in $jarNames) {
+            $h = (Get-FileHash (Join-Path "build-ci" $name) -Algorithm SHA256).Hash
+            $sums += "$h *$name"
+          }
+          $exeHash = (Get-FileHash "build-ci\rr-audio-capture.exe" -Algorithm SHA256).Hash
+          $sums += "$exeHash *rr-audio-capture.exe"
+          Set-Content -Path "build-ci\SHA256SUMS.txt" -Value $sums -Encoding ASCII
+
+      - name: Upload reproducible artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: replayrollback-1.0.1
+          path: |
+            build-ci/replayrollback-1.0.1.jar
+            build-ci/replayrollback-1.0.1-mc1.21.10.jar
+            build-ci/rr-audio-capture.exe
+            build-ci/SHA256SUMS.txt
+
+      - name: Attach artifacts to GitHub Release (version tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build-ci/replayrollback-1.0.1.jar
+            build-ci/replayrollback-1.0.1-mc1.21.10.jar
+            build-ci/rr-audio-capture.exe
+            build-ci/SHA256SUMS.txt
+          body_path: release/RELEASE_NOTES.md

@@ -17,7 +17,7 @@
 ## 2. PortAudio (захват звука всего компьютера) — MIT
 
 - Компонент: `src/main/resources/assets/replayrollback/native/win-x64/rr-audio-capture.exe` — вспомогательная программа для захвата звука, который воспроизводится на устройстве вывода Windows (WASAPI loopback): игра, голосовой чат, музыка, браузер. Поддерживает список устройств (`--list`), выбор устройства по имени (`--device <имя>`; аргументы читаются через `CommandLineToArgvW` и переводятся в UTF-8, WAV открывается через `_wfopen`) и откат на устройство по умолчанию.
-- Исходники и сборка: `native/rr-audio-capture.cpp`, `native/build-audio-helper.ps1`; лицензия PortAudio приложена в `native/portaudio-LICENSE.txt` и дублируется в jar: `assets/replayrollback/licenses/portaudio-LICENSE.txt`.
+- Исходники и сборка: `native/rr-audio-capture.cpp`, `native/build-audio-helper.ps1` (воспроизводимая сборка из закреплённого PortAudio 19.8, коммит `628552cae0e9fefc3d035cc86ad93fa7574928cf`, и MinGW-w64 16.2.0 с проверкой SHA-256; см. `native/README.md`); лицензия PortAudio приложена в `native/portaudio-LICENSE.txt` и дублируется в jar: `assets/replayrollback/licenses/portaudio-LICENSE.txt`.
 - Что используется: PortAudio (https://github.com/PortAudio/portaudio, лицензия **MIT**) — статически слинкованные функции инициализации, перечисления устройств и WASAPI loopback-ввода (`src/common/*`, `src/os/win/*`, `src/hostapi/wasapi/pa_win_wasapi.c`). Собственный код helper'а: выбор устройства, преобразование float32 → PCM16 48 кГц стерео, запись WAV и остановка по stdin. Oboe/ASIO/DirectSound части PortAudio не собираются (`PA_USE_ASIO=0`, `PA_USE_DS=0`, `PA_USE_WDMKS=0`, `PA_USE_WMME=0`).
 - Copyright (c) 1999-2023 Ross Bencina, Phil Burk и участники PortAudio.
 

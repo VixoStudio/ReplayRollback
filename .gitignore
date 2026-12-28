@@ -1,9 +1,9 @@
-# Gradle / Loom / local runtime
+# Gradle / Loom / local runtime (only root-level runtime folders, not Java packages)
 .gradle/
-build/
-run/
-logs/
-config/
+/build/
+/run/
+/logs/
+/config/
 
 # Local-only project journals (never published)
 Errors.md

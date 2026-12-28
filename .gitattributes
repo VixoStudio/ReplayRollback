@@ -1,0 +1,16 @@
+# Keep text files LF on every checkout (Linux/macOS/Windows) so builds are byte-reproducible.
+* text=auto eol=lf
+*.jar binary
+*.exe binary
+*.dll binary
+*.zip binary
+*.7z binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary

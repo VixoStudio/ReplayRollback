@@ -1,20 +1,28 @@
 {
-  "name": "Replay & Rollback 1.0.0 (Minecraft 1.21.10)",
-  "version_number": "1.0.0-mc1.21.10",
+  "name": "Replay & Rollback 1.0.1 (Minecraft 1.21.10)",
+  "version_number": "1.0.1-mc1.21.10",
   "version_type": "release",
-  "game_versions": ["1.21.10"],
-  "loaders": ["fabric"],
+  "game_versions": [
+    "1.21.10"
+  ],
+  "loaders": [
+    "fabric"
+  ],
   "featured": true,
   "changelog_file": "../CHANGELOG.md",
   "dependencies": [
-    {"project_id": "P7dR8mSH", "dependency_type": "required", "name": "Fabric API"}
+    {
+      "project_id": "P7dR8mSH",
+      "dependency_type": "required",
+      "name": "Fabric API"
+    }
   ],
   "files": [
     {
-      "file": "../release/replayrollback-1.0.0-mc1.21.10.jar",
+      "file": "../release/replayrollback-1.0.1-mc1.21.10.jar",
       "primary": true,
-      "size": 1250802,
-      "sha256": "151AECDA0DBA157186168CE7B3A65BF4A4E6939EA09BB8E072256A43F2A2E460"
+      "size": 1142977,
+      "sha256": "D393F301DE822FD178827E191A25F54876CFF736D75B1C54008A329D3A9FCA3D"
     }
   ]
 }

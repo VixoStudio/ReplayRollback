@@ -57,6 +57,12 @@ ffmpeg does not need to be installed manually: on first launch without ffmpeg th
 - Rollback does not revert world blocks, mobs, inventory (except the selected slot) or damage; a server with anti-cheats may move the player back.
 - **FPS:** may consume a lot of FPS on weak PCs while recording or replaying, but the mod is heavily optimized and should use relatively few resources on a normal PC — see the warning above.
 
+## Source code and build verification
+
+- **Source code:** https://github.com/VixoStudio/ReplayRollback (release tag `v1.0.1`), MIT license.
+- **Bundled native helper:** `rr-audio-capture.exe` (WASAPI loopback, PortAudio MIT) is built from `native/rr-audio-capture.cpp` and PortAudio 19.8 (commit `628552cae0e9fefc3d035cc86ad93fa7574928cf`) with pinned MinGW-w64 16.2.0 and SHA-256-verified archives; see `native/build-audio-helper.ps1` and `native/README.md`.
+- **Reproducible builds:** `rr-audio-capture.exe` (SHA-256 `407e36cc0fc61408d2d4cc5400ed7af03c3f7c36f99ba37144e26484aa12b3a7`), `replayrollback-1.0.1.jar` (SHA-256 `da55b1fd0f7c2e0f0de4f5c6b9d086e02376949a48e04aee18000b8c69ba8b9c`) and `replayrollback-1.0.1-mc1.21.10.jar` (SHA-256 `d393f301de822fd178827e191a25f54876cff736d75b1c54008a329d3a9fca3d`) are rebuilt from source by GitHub Actions (`.github/workflows/verify-build.yml`) on every push; CI checks that rebuilt hashes match the committed/uploaded files and attaches the artifacts to the GitHub Release.
+
 ## License
 
 MIT. Third-party components: Inter fonts (SIL OFL 1.1), PortAudio (MIT), UI template (MIT). License texts are in `THIRD-PARTY.md`, `LICENSE` and inside the jar (`assets/replayrollback/licenses/`).
